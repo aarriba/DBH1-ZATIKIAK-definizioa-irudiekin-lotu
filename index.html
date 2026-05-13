@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="eu">
+<head>
+    <meta charset="UTF-8">
+    <title>Zatiki Masterra Pro - 1. DBH</title>
+    <style>
+        :root { 
+            --primary: #4834d4; 
+            --success: #1e8449; 
+            --error: #eb4d4b; 
+            --bg: #f0f2f5; 
+            --btn-gray: #f2f2f2;
+        }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); display: flex; flex-direction: column; align-items: center; padding: 20px; overflow-x: hidden; position: relative; min-height: 100vh; margin: 0; }
+        
+        .signature {
+            position: absolute;
+            top: 15px;
+            right: 20px;
+            font-size: 0.85em;
+            color: #555;
+            font-weight: bold;
+            background: rgba(255,255,255,0.8);
+            padding: 5px 12px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+            z-index: 100;
+        }
+
+        #setup-screen, #game-card, #result-screen { background: white; width: 620px; padding: 25px; border-radius: 25px; box-shadow: 0 15px 35px rgba(0,0,0,0.15); text-align: center; z-index: 10; margin-top: 50px; }
+        .hidden { display: none; }
+
+        .fraction {
+            display: inline-flex;
+            flex-direction: column;
+            vertical-align: middle;
+            align-items: center;
+            line-height: 1.1;
+            font-weight: bold;
+        }
+        .fraction .num { border-bottom: 3px solid currentColor; padding: 0 5px; }
+        .fraction .den { padding: 0 5px; }
+
+        #round-count { font-weight: bold; color: #666; font-size: 1.1em; display: block; margin-bottom: 2px; }
+        
+        #visual-target { 
+            margin: 0; 
+            padding: 0; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+        }
+
+        .fraction-display { font-size: 5em; color: var(--primary); margin: 5px 0; padding: 0; line-height: 1; }
+        
+        #main-canvas:not(.hidden) {
+            margin: 10px 0;
+        }
+
+        .options-grid { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 15px; }
+        
+        .btn-opt { 
+            background: var(--btn-gray); 
+            border: 3px solid #d1d1d1; 
+            padding: 10px; 
+            border-radius: 15px; 
+            cursor: pointer; 
+            transition: 0.2s; 
+            min-height: 110px; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            outline: none;
+            color: var(--primary);
+        }
+        .btn-opt .fraction { font-size: 3.2em; }
+
+        .btn-opt:hover:not(:disabled) { transform: translateY(-3px); background: #e8e8e8; }
+        .btn-opt.wrong { border-color: var(--error) !important; background: #ffeaea !important; opacity: 0.7; }
+        .btn-opt.correct-anim { border-color: var(--success) !important; background: #eafff2 !important; transform: scale(1.02); }
+        
+        .stats { display: flex; gap: 40px; justify-content: center; margin-top: 20px; font-size: 1.5em; border-top: 2px solid #eee; padding-top: 15px; }
+        .stat-item { display: flex; flex-direction: column; align-items: center; }
+        .stat-label { font-size: 0.6em; text-transform: uppercase; letter-spacing: 1px; color: #666; }
+        .stat-value { font-size: 1.6em; font-weight: 900; }
+        
+        #fw-canvas { position: fixed; top: 0; left: 0; pointer-events: none; z-index: 1; }
+        .btn-restart { background: var(--primary); color: white; border: none; padding: 15px 30px; border-radius: 10px; font-size: 1.1em; cursor: pointer; margin-top: 20px; }
+        
+        /* Hasierara bueltatzeko botoi espezifikoa */
+        .btn-home { background: #95a5a6; color: white; border: none; padding: 10px 20px; border-radius: 8px; font-size: 0.9em; cursor: pointer; margin-top: 20px; transition: 0.3s; }
+        .btn-home:hover { background: #7f8c8d; }
+    </style>
+</head>
+<body>
+
+    <div class="signature">2026.04.21. Asierrek eginda, Luis Briñasentzat</div>
+    <canvas id="fw-canvas"></canvas>
+
+    <div id="setup-screen">
+        <h1>🎓 Zatiki Masterra Pro</h1>
+        <p>Aukeratu maila eta hasi jokatzen:</p>
+        <select id="difficulty-select" style="padding:10px; font-size:1.1em; border-radius:8px;">
+            <option value="hasierakoa">Maila hasierakoa</option>
+            <option value="ertaina">Maila ertaina</option>
+            <option value="aurreratua">Maila aurreratua</option>
+            <option value="aditua">Maila aditua</option>
+        </select><br><br>
+        <button class="btn-restart" onclick="startGame()">Hasi Erronka!</button>
+    </div>
+
+    <div id="game-card" class="hidden">
+        <span id="round-count">Galdera: 1/10</span>
+        
+        <div id="visual-target">
+            <canvas id="main-canvas" width="500" height="140" class="hidden"></canvas>
+        </div>
+        
+        <div class="fraction-display" id="target-fraction"></div>
+        
+        <div id="options-container" class="options-grid"></div>
+        
+        <div class="stats">
+            <div class="stat-item" style="color: var(--success);">
+                <span class="stat-label">Asmatutakoak</span>
+                <span id="hits" class="stat-value">0</span>
+            </div>
+            <div class="stat-item" style="color: var(--error);">
+                <span class="stat-label">Hutsak</span>
+                <span id="misses" class="stat-value">0</span>
+            </div>
+        </div>
+        <div id="feedback" style="margin-top:10px; height:25px; font-weight:bold; font-size: 1.3em; color: #444;"></div>
+        
+        <button class="btn-home" onclick="goHome()">🏠 Pantaila nagusira joan</button>
+    </div>
+
+    <div id="result-screen" class="hidden">
+        <h2>Zure Emaitza</h2>
+        <div class="fraction-display" id="final-fraction-text"></div>
+        <canvas id="final-result-shape" width="300" height="120" style="margin: 15px auto; display: block; border-radius: 10px;"></canvas>
+        <h3 id="performance-msg"></h3>
+        <button class="btn-restart" onclick="goHome()">Saiatu berriro</button>
+    </div>
+
+    <script>
+        const DRAW_COLORS = ['#2ecc71', '#eb4d4b', '#f39c12', '#f1c40f']; 
+        const bd = [
+            {n:1,d:2,v:'easy'}, {n:1,d:3,v:'easy'}, {n:2,d:3,v:'easy'}, {n:1,d:4,v:'easy'}, {n:3,d:4,v:'easy'},
+            {n:1,d:5,v:'easy'}, {n:2,d:5,v:'easy'}, {n:3,d:5,v:'easy'}, {n:4,d:5,v:'easy'}, {n:2,d:5,v:'easy'},
+            {n:3,d:4,v:'medium'}, {n:5,d:7,v:'medium'}, {n:7,d:9,v:'medium'}, {n:7,d:10,v:'medium'}, {n:11,d:12,v:'medium'},
+            {n:5,d:12,v:'medium'}, {n:4,d:9,v:'medium'}, {n:3,d:10,v:'medium'}, {n:5,d:8,v:'medium'}, {n:6,d:11,v:'medium'},
+            {n:3,d:2,v:'hard'}, {n:5,d:4,v:'hard'}, {n:7,d:4,v:'hard'}, {n:5,d:3,v:'hard'}, {n:11,d:6,v:'hard'},
+            {n:13,d:8,v:'hard'}, {n:9,d:4,v:'hard'}, {n:15,d:12,v:'hard'}, {n:17,d:16,v:'hard'}, {n:10,d:10,v:'hard'}
+        ];
+
+        let hits = 0, misses = 0, currentRound = 0, activeQuestions = [], alreadyFailed = false;
+
+        function getFractionHTML(n, d) {
+            return `<div class="fraction"><span class="num">${n}</span><span class="den">${d}</span></div>`;
+        }
+
+        function startGame() {
+            hits = 0; misses = 0; currentRound = 0;
+            document.getElementById('hits').innerText = hits;
+            document.getElementById('misses').innerText = misses;
+            
+            const diff = document.getElementById('difficulty-select').value;
+            let questions = [];
+
+            if (diff === 'hasierakoa') {
+                questions = JSON.parse(JSON.stringify(bd.filter(f => f.v === 'easy'))).sort(() => Math.random() - 0.5).slice(0, 10);
+                questions.forEach(q => q.mode = 'visualToMath');
+            } else {
+                let pool = (diff === 'ertaina') ? bd.filter(f => f.v === 'easy') : 
+                           (diff === 'aurreratua') ? bd.filter(f => f.v === 'medium') : bd.filter(f => f.v === 'hard');
+                questions = JSON.parse(JSON.stringify(pool)).sort(() => Math.random() - 0.5).slice(0, 10);
+                let indices = [0,1,2,3,4,5,6,7,8,9].sort(() => Math.random() - 0.5).slice(0, 3);
+                questions.forEach((q, i) => q.mode = indices.includes(i) ? 'visualToMath' : 'mathToVisual');
+            }
+
+            activeQuestions = questions;
+            document.getElementById('setup-screen').classList.add('hidden');
+            document.getElementById('result-screen').classList.add('hidden');
+            document.getElementById('game-card').classList.remove('hidden');
+            showQuestion();
+        }
+
+        function goHome() {
+            document.getElementById('game-card').classList.add('hidden');
+            document.getElementById('result-screen').classList.add('hidden');
+            document.getElementById('setup-screen').classList.remove('hidden');
+        }
+
+        function drawShape(canvas, n, d, color, shapeType) {
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width, h = canvas.height;
+            const units = Math.ceil(n / d);
+            const isRect = shapeType === 'rect' || d > 8;
+            ctx.clearRect(0,0,w,h);
+            ctx.strokeStyle = '#333';
+            ctx.lineWidth = 2;
+
+            for(let u=0; u<units; u++){
+                const xBase = (u*(w/units))+15, uw = (w/units)-30;
+                if(isRect) {
+                    const rectH = h * 0.5, rectY = (h - rectH) / 2, pw = uw / d;
+                    for(let i=0; i<d; i++) {
+                        ctx.fillStyle = (u*d+i) < n ? color : '#fff';
+                        ctx.fillRect(xBase + i*pw, rectY, pw, rectH);
+                        ctx.strokeRect(xBase + i*pw, rectY, pw, rectH);
+                    }
+                } else {
+                    const r = Math.min(uw, h)/2.6, cx = xBase+uw/2, cy = h/2;
+                    for(let i=0; i<d; i++){
+                        ctx.beginPath(); ctx.moveTo(cx,cy);
+                        ctx.arc(cx,cy,r, i*(Math.PI*2/d), (i+1)*(Math.PI*2/d));
+                        ctx.fillStyle = (u*d+i) < n ? color : '#fff';
+                        ctx.fill(); ctx.stroke();
+                    }
+                }
+            }
+        }
+
+        function showQuestion() {
+            if(currentRound >= 10) return endGame();
+            alreadyFailed = false;
+            const q = activeQuestions[currentRound];
+            document.getElementById('round-count').innerText = `Galdera: ${currentRound + 1}/10`;
+            document.getElementById('feedback').innerText = "";
+            const container = document.getElementById('options-container');
+            const mainCanvas = document.getElementById('main-canvas');
+            const targetText = document.getElementById('target-fraction');
+            container.innerHTML = "";
+
+            if(q.mode === 'visualToMath') {
+                targetText.classList.add('hidden');
+                mainCanvas.classList.remove('hidden');
+                drawShape(mainCanvas, q.n, q.d, DRAW_COLORS[Math.floor(Math.random() * 4)], Math.random() > 0.5 ? 'circle' : 'rect');
+
+                let opts = [{n:q.n, d:q.d, c:true}, {n:q.d, d:q.n, c:false}, {n:q.n+1, d:q.d, c:false}].sort(() => Math.random() - 0.5);
+                opts.forEach(o => {
+                    const b = document.createElement('button');
+                    b.className = 'btn-opt';
+                    b.innerHTML = getFractionHTML(o.n, o.d);
+                    b.onclick = () => checkAnswer(o.c, b);
+                    container.appendChild(b);
+                });
+            } else {
+                mainCanvas.classList.add('hidden');
+                targetText.classList.remove('hidden');
+                targetText.innerHTML = getFractionHTML(q.n, q.d);
+
+                let opts = [{n:q.n, d:q.d, c:true}, {n:q.n+1, d:q.d, c:false}, {n:q.n, d:q.d+1, c:false}].sort(() => Math.random() - 0.5);
+                let colors = [...DRAW_COLORS].sort(() => Math.random() - 0.5);
+                opts.forEach((o, index) => {
+                    const b = document.createElement('button');
+                    b.className = 'btn-opt';
+                    const c = document.createElement('canvas');
+                    c.width = 500; c.height = 100;
+                    drawShape(c, o.n, o.d, colors[index % colors.length], Math.random() > 0.5 ? 'circle' : 'rect');
+                    b.appendChild(c);
+                    b.onclick = () => checkAnswer(o.c, b);
+                    container.appendChild(b);
+                });
+            }
+        }
+
+        function checkAnswer(correct, button) {
+            if(correct) {
+                button.classList.add('correct-anim');
+                document.querySelectorAll('.btn-opt').forEach(btn => btn.disabled = true);
+                if(!alreadyFailed) hits++;
+                document.getElementById('hits').innerText = hits;
+                document.getElementById('feedback').innerText = "Oso ondo! ✨";
+                setTimeout(() => { currentRound++; showQuestion(); }, 1000);
+            } else {
+                button.classList.add('wrong');
+                button.disabled = true;
+                if(!alreadyFailed) misses++;
+                document.getElementById('misses').innerText = misses;
+                alreadyFailed = true;
+                document.getElementById('feedback').innerText = "Saiatu berriro... 🔍";
+            }
+        }
+
+        function endGame() {
+            document.getElementById('game-card').classList.add('hidden');
+            document.getElementById('result-screen').classList.remove('hidden');
+            document.getElementById('final-fraction-text').innerHTML = getFractionHTML(hits, 10);
+            drawShape(document.getElementById('final-result-shape'), hits, 10, '#1e8449', 'rect');
+            const msg = document.getElementById('performance-msg');
+            msg.innerText = hits < 5 ? "Saiatu berriro! 🧐" : hits <= 8 ? "Lan ona! 🌟" : "Bikain! Zatiki-maisua zara! 🔥";
+            if(hits === 10) startFireworks();
+        }
+
+        function startFireworks() {
+            const canvas = document.getElementById('fw-canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            let particles = [];
+            function createParticle(x, y) {
+                for(let i=0; i<40; i++) {
+                    particles.push({ x, y, vx: (Math.random()-0.5)*15, vy: (Math.random()-0.5)*15, alpha: 1, color: `hsl(${Math.random()*360}, 100%, 50%)` });
+                }
+            }
+            let timer = 0;
+            function animate() {
+                ctx.clearRect(0,0,canvas.width, canvas.height);
+                if(timer % 15 === 0) createParticle(Math.random()*canvas.width, Math.random()*canvas.height);
+                particles.forEach((p, i) => {
+                    p.x += p.vx; p.y += p.vy; p.alpha -= 0.015;
+                    ctx.globalAlpha = p.alpha; ctx.fillStyle = p.color;
+                    ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, Math.PI*2); ctx.fill();
+                    if(p.alpha <= 0) particles.splice(i, 1);
+                });
+                timer++;
+                if(timer < 200) requestAnimationFrame(animate);
+            }
+            animate();
+        }
+    </script>
+</body>
+</html>
